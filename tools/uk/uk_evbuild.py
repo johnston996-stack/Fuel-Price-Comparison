@@ -42,5 +42,5 @@ for r in pq.read_table(T+'/uk/ev.parquet').to_pylist():
     m=[k for k,(la,lo,rad) in pops.items() if dist(at,(la,lo))<rad and k not in(x.get('w'),x['c'])]
     if m: x['m']=m
     out.append(x);grid[a,o].append(x)
-json.dump({'s':out},open(W+'/ev.json','w'),ensure_ascii=False,separators=(',',':'))
+json.dump({'cities':{k:[round(v[0],3),round(v[1],3),round(v[2])] for k,v in pops.items()},'s':out},open(sys.argv[3],'w'),ensure_ascii=False,separators=(',',':'))
 print(len(out),dict(S),'no town',sum('w' not in x and not x['c'] for x in out)); print(Counter(x['b'] for x in out).most_common(24)); print({k:round(v[2]) for k,v in list(pops.items())[:6]}); print('London',sum('London' in(x.get('m') or [])+[x['c']] for x in out)); print(out[5],out[4000])

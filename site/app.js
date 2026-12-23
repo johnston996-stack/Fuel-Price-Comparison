@@ -78,10 +78,10 @@ function show(s) {
   box.append(t);
   const priced = s.p.some((p) => p[2] != null);
   for (const f of s.f ?? []) box.append(el('p', f));
-  if (s.v) box.append(el('p', 'The price changes through the day.'));
+  if (s.v && !UK) box.append(el('p', 'The price changes through the day.'));
   if (page === PAGES.ev && s.p.some((p) => p[2] != null && p[2] < (UK ? 15 : 2.5))) box.append(el('p', 'Unusually low price. This may be a company or residents\' charger, so check that you can use it.'));
   if (s.o && s.b === 'OK' && priced) box.append(el('p', "OK's guide price. Some sites differ."));
-  if (s.o && !priced) box.append(el('p', `Check the price in ${s.b === 'Unknown operator' ? "the operator's" : `the ${s.b}`} app or at the charger.`));
+  if ((s.o || UK) && !priced) box.append(el('p', `Check the price in ${s.b === 'Unknown operator' ? "the operator's" : `the ${s.b}`} app or at the charger.`));
   if (s.r) box.append(el('p', 'Approximate location: only the road is known.'));
   const a = el('a', 'Open in Google Maps');
   a.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page === PAGES.ev ? s.at.join(',') : `${s.b} ${s.s}, ${s.z} ${s.c}`)}`;
@@ -95,6 +95,8 @@ function matches() {
   const q = query();
   const pool = page.all.filter((s) => !page.off.has(s.g) && fits(s) && (price(s) != null || page.priced === false));
   if (!q) return pool;
+  const exact = UK ? pool.filter((s) => s.towns.includes(q)) : []; // London, not Londonderry
+  if (exact.length) return exact;
   const town = pool.filter((s) => s.towns.some((t) => t.startsWith(q))); // a town beats streets named after it
   if (town.length) return town;
   const words = q.split(' ');
@@ -160,8 +162,7 @@ function draw() {
   const n = known.length, least = n ? Math.min(...known.map((r) => r.p)) : 0, num = (x) => el('b', x.toLocaleString('en-GB'));
   $('low1').textContent = n ? kr(least) : '–';
   const lines = [];
-  if (!base.length) lines.push(num(seen.length), ' places here', el('br'), 'No prices yet');
-  else if (page === PAGES.ev) lines.push(num(n), ' with a price', el('br'), num(seen.length - n), ' without');
+  if (page === PAGES.ev) lines.push(num(n), ' with a price', el('br'), num(seen.length - n), ' without');
   else if (n) lines.push(num(n), n === 1 ? ' station' : ' stations');
   if (n) lines.push(el('br'), 'Average ', el('b', kr(known.reduce((t, r) => t + r.p, 0) / n)));
   if (n && page === PAGES.fuel) lines.push(el('br'), 'Highest ', el('b', kr(Math.max(...known.map((r) => r.p)))));
@@ -207,7 +208,7 @@ function open(name) {
   for (const box of ['fuels', 'brands']) $(box).replaceChildren(el('legend', box === 'fuels' ? (page.any ? 'Speed' : 'Fuel') : 'Companies'));
   if (page.any) chip('fuels', 'radio', 'kind-any', page.any, page.kind < 0, () => { page.kind = -1; });
   page.kinds.forEach((k, i) => chip('fuels', 'radio', `kind-${i}`, k, page.kind === i, () => { page.kind = i; }));
-  if (page.any && !page.bare) chip('fuels', 'checkbox', 'priced', 'Only with a price', page.priced, (c) => { page.priced = c.checked; });
+  if (page.any) chip('fuels', 'checkbox', 'priced', 'Only with a price', page.priced, (c) => { page.priced = c.checked; });
   const { off, who, groups } = page;
   const sum = () => { $('brandsum').textContent = off.size ? `${groups.length - off.size} of ${groups.length} ${who}` : `All ${who}`; };
   for (const b of groups) chip('brands', 'checkbox', `brand-${b.replace(/\W/g, '')}`, b, !off.has(b), (c) => { c.checked ? off.delete(b) : off.add(b); sum(); });
@@ -366,7 +367,7 @@ Promise.all((UK ? ['uk/map.json', 'uk/ev.json', 'uk/towns.json', 'uk/tiles.json'
   });
   paint();
   PAGES.fuel.all = st; PAGES.ev.all = ev.s;
-  const time = (t) => new Date(t).toLocaleString('en-GB', { timeZone: 'Europe/Copenhagen', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const time = (t) => new Date(t).toLocaleString('en-GB', { timeZone: UK ? 'Europe/London' : 'Europe/Copenhagen', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const old = (t) => (Date.now() - new Date(t) > 4 * 3600e3 ? 'These may be out of date.' : 'Updated about once an hour.');
   if (!UK) PAGES.fuel.note = `Prices from ${time(taken)}. ${old(taken)}${late.length ? ` Older prices for ${late.join(', ')}.` : ''} Without Go'on, Uno-X and independents.`;
   if (!UK) PAGES.ev.note = `Pay-as-you-go prices from ${time(ev.t)}. ${old(ev.t)} Many change every 15 minutes.`;
@@ -380,11 +381,12 @@ Promise.all((UK ? ['uk/map.json', 'uk/ev.json', 'uk/towns.json', 'uk/tiles.json'
   if (!UK) addTowns(st);
   $('n-ev').textContent = `Compare ${ev.s.length.toLocaleString('en-GB')} charging locations`;
   if (UK) {
-    PAGES.ev.bare = true;
-    PAGES.ev.note = 'Public chargers in the UK, from OpenStreetMap. The list is not complete, and prices are not available yet.';
-    $('n-ev').textContent = `Find ${ev.s.length.toLocaleString('en-GB')} charging locations`;
+    const priced = ev.s.filter((s) => s.p.some((p) => p[2] != null)).length;
+    PAGES.ev.note = `Pay-as-you-go prices from ${time(ev.t)}, including VAT. ${old(ev.t)} Only some companies' prices are included so far.`;
+    map.attributionControl.addAttribution('Prices: the charging companies’ open data');
+    $('n-ev').textContent = `Compare ${ev.s.length.toLocaleString('en-GB')} charging locations`;
     $('n-fuel').textContent = 'Coming soon';
-    $('home-when').textContent = 'UK prices are not available yet.';
+    $('home-when').textContent = `Charging prices from ${time(ev.t)}. ${priced.toLocaleString('en-GB')} of the charging locations have a price.`;
     for (const id of ['home-fuel', 'tab-fuel']) $(id).disabled = true;
   } else {
     $('n-fuel').textContent = `Compare ${st.length.toLocaleString('en-GB')} fuel stations`;

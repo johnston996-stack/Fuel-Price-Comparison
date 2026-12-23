@@ -1,0 +1,23 @@
+{
+ "name": "Fuel and EV prices Denmark",
+ "short_name": "Fuel & EV",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#dfe4e8",
+ "theme_color": "#1f5eff",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

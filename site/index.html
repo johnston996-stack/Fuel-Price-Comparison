@@ -2,6 +2,11 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Fuel and EV prices Denmark</title>
 <meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Fuel &amp; EV">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="leaflet.css">
 <style>@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(geist.woff2) format('woff2')}</style>
@@ -74,6 +79,7 @@ ol p{margin:12px;color:var(--soft)}
 .leaflet-touch .leaflet-bar a,.leaflet-bar a{width:44px;height:44px;font:400 22px/42px Geist,system-ui,sans-serif;text-indent:0;background:var(--solid);color:var(--ink);border-color:var(--line)}
 .leaflet-bar a:hover{background:var(--other)}.leaflet-bar a.leaflet-disabled{background:var(--solid);color:var(--soft);opacity:.6}
 .leaflet-container .leaflet-control-attribution{background:var(--glass);color:var(--soft);font-size:13px;border-radius:8px 0 0 0;padding:1px 8px}
+#done{display:none;height:48px;padding:0 10px;border:0;background:none;color:var(--accent);font-weight:600;cursor:pointer}
 #to-home{position:absolute;top:14px;right:64px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:14px;background:var(--fill);cursor:pointer}
 #to-home:hover{background:var(--line)}
 #to-home svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -109,12 +115,21 @@ ol p{margin:12px;color:var(--soft)}
 #to-home{top:-4px}
 aside{inset:auto 0 0 0;width:auto;height:56%;border-radius:24px 24px 0 0;display:block;overflow:auto;overscroll-behavior:contain;transition:height .25s}
 aside.small{height:112px;overflow:hidden}
-#grip{display:block;position:sticky;top:0;z-index:2;width:100%;height:28px;padding:0;border:0;background:none;cursor:pointer}
+#grip{display:block;position:sticky;top:0;z-index:2;width:100%;height:28px;padding:0;border:0;background:var(--solid);cursor:pointer}
 #grip::before{content:"";position:absolute;inset:11px calc(50% - 20px) auto;height:5px;border-radius:9px;background:var(--soft);opacity:.5}
 .top{padding:0 16px}#mode{top:-4px}#stats{padding-inline:16px}
 ol{overflow:visible}
 #key{inset:14px auto auto 14px}
 .leaflet-bottom.leaflet-right{bottom:56%}
+#fuels{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
+#fuels .chip{flex:none}
+.typing aside{height:100%;border-radius:0;transition:none}
+.typing .top>:not(form):not(#form),.typing #stats,.typing #grip,.typing #key{display:none}
+.typing .top{position:sticky;top:0;z-index:3;padding-top:12px;background:var(--solid)}
+.typing #form{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 6px}
+.typing #form>:not(#find):not(#done){display:none}
+.typing #done{display:block}
+body:has(.leaflet-popup) :is(.leaflet-control-zoom,#key){display:none}
 body:has(aside.small) .leaflet-bottom.leaflet-right{bottom:112px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -135,9 +150,9 @@ body:has(aside.small) .leaflet-bottom.leaflet-right{bottom:112px}
 <h1>Fuel and EV prices</h1><p id="when">Loading prices…</p>
 <nav aria-label="Pages"><button id="tab-fuel" type="button" aria-pressed="true">Fuel</button><button id="tab-ev" type="button" aria-pressed="false">EV charging</button></nav>
 <form id="form">
-<input id="find" type="search" placeholder="Town, postcode or street" aria-label="Town, postcode or street" autocomplete="off">
+<input id="find" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" type="search" placeholder="Town, postcode or street" aria-label="Town, postcode or street">
 <fieldset id="fuels"><legend>Fuel</legend></fieldset>
-</form>
+<button id="done" type="button">Done</button></form>
 <details><summary id="brandsum">All brands</summary><fieldset id="brands"><legend>Brands</legend></fieldset></details>
 </div>
 <div id="stats"><div><p><span id="unit">Cheapest here, kr/l</span><span id="low1">–</span></p></div><div><p id="more"></p></div></div>

@@ -3,8 +3,9 @@ const $ = (i) => document.getElementById(i);
 const COLORS = ['#1f5eff', '#4a6fc4', '#6b7078', '#c2531a', '#d6263b'];
 const kr = (n) => n.toFixed(2).replace('.', ',');
 const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
-// So "arhus", "århus" and "aarhus" all match.
-const norm = (s) => s.toLowerCase().replace(/å|aa/g, 'a').replace(/ø/g, 'o').replace(/æ/g, 'ae');
+// So "arhus", "århus" and "aarhus" all match, and so do the English names.
+const norm = (s) => s.toLowerCase().replace(/å|aa/g, 'a').replace(/ø|oe/g, 'o').replace(/æ/g, 'ae').replace(/copenhagen/g, 'kobenhavn').replace(/elsinore/g, 'helsingor')
+  .replace(/\b(denmark|danmark)\b/g, ' ').replace(/[\s,]+/g, ' ').trim();
 const TOWNS = [['København', 55.676, 12.568, 0], ['Aarhus', 56.157, 10.21, 0], ['Odense', 55.396, 10.388, 0], ['Aalborg', 57.048, 9.919, 0], ['Esbjerg', 55.467, 8.452, 0], ['Rønne', 55.101, 14.706, 0],
   ['Randers', 56.46, 10.036, 8], ['Kolding', 55.49, 9.472, 8], ['Horsens', 55.861, 9.85, 8], ['Vejle', 55.709, 9.536, 9], ['Roskilde', 55.641, 12.08, 8], ['Herning', 56.139, 8.974, 8], ['Silkeborg', 56.17, 9.545, 8], ['Næstved', 55.23, 11.761, 8], ['Viborg', 56.453, 9.402, 8], ['Sønderborg', 54.914, 9.792, 8], ['Hjørring', 57.464, 9.982, 8], ['Helsingør', 56.036, 12.614, 8], ['Svendborg', 55.06, 10.607, 8], ['Nykøbing F', 54.769, 11.874, 8], ['Skagen', 57.721, 10.584, 8], ['Thisted', 56.955, 8.694, 8], ['Slagelse', 55.403, 11.355, 9], ['Køge', 55.458, 12.182, 9], ['Haderslev', 55.254, 9.49, 9]];
 
@@ -20,15 +21,20 @@ let page = PAGES.fuel;
 
 // The panel floats over the map, so "on the map" means the part it leaves uncovered.
 const phone = matchMedia('(max-width:720px)');
+// On a phone the panel is a sheet over the lower 56% (or folded). While someone types it covers
+// the screen, but the map is still arranged for the sheet it goes back to.
+const sheetTop = () => map ? map.getSize().y - fold() : innerHeight * 0.44;
+const fold = () => ($('panel').classList.contains('small') ? 112 : map.getSize().y * 0.56);
+let map;
 const pads = () => {
   const r = $('panel').getBoundingClientRect();
-  return phone.matches ? { paddingTopLeft: [16, 60], paddingBottomRight: [16, innerHeight - r.top + 16] } : { paddingTopLeft: [r.right + 16, 24], paddingBottomRight: [24, 24] };
+  return phone.matches ? { paddingTopLeft: [16, 60], paddingBottomRight: [16, innerHeight - sheetTop() + 16] } : { paddingTopLeft: [r.right + 16, 24], paddingBottomRight: [24, 24] };
 };
-const map = L.map('map', { preferCanvas: true, minZoom: 6, maxZoom: 16, zoomControl: false }).fitBounds([[54.6, 8.1], [57.75, 12.9]], pads());
+map = L.map('map', { preferCanvas: true, minZoom: 6, maxZoom: 16, zoomControl: false }).fitBounds([[54.6, 8.1], [57.75, 12.9]], pads());
 L.control.zoom({ position: 'topright' }).addTo(map);
 const clear = () => {
   const r = $('panel').getBoundingClientRect(), { x, y } = map.getSize();
-  const [a, b] = phone.matches ? [[0, 0], [x, r.top]] : [[r.right, 0], [x, y]];
+  const [a, b] = phone.matches ? [[0, 0], [x, sheetTop()]] : [[r.right, 0], [x, y]];
   return { a, b, box: L.latLngBounds(map.containerPointToLatLng(a), map.containerPointToLatLng(b)) };
 };
 function go(at, z) {
@@ -47,7 +53,17 @@ const fits = (s) => page.kind < 0 || s.p.some((x) => x[1] === page.kind);
 const price = (s) => { const p = s.p.filter((x) => x[2] != null && (page.kind < 0 || x[1] === page.kind)).map((x) => x[2]); return p.length ? Math.min(...p) : null; };
 const place = (s) => [s.s, `${s.z} ${s.c}`.trim() || (s.w && `Near ${s.w}`)].filter(Boolean).join(', ');
 
+// On a phone the sheet folds away while a station's details are open.
+let folded = false;
+function sheet(small) {
+  $('panel').classList.toggle('small', small);
+  $('grip').setAttribute('aria-expanded', !small);
+}
+map.on('popupclose', () => { if (folded) { folded = false; sheet(false); } });
+const foldForPopup = () => { if (phone.matches && !$('panel').classList.contains('small')) { $('panel').scrollTop = 0; sheet(true); return true; } return folded; };
+
 function show(s) {
+  const fold = foldForPopup(); folded = false;
   const box = el('div', null, 'pop'), t = el('table');
   box.append(el('h3', s.n), el('p', [page === PAGES.ev && s.n !== s.b && s.b, place(s)].filter(Boolean).join(' · ')));
   for (const p of s.p) t.insertRow().append(el('td', p[0]), el('td', p[2] == null ? 'No price' : `${kr(p[2])} kr`));
@@ -63,14 +79,18 @@ function show(s) {
   a.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page === PAGES.ev ? s.at.join(',') : `${s.b} ${s.s}, ${s.z} ${s.c}`)}`;
   box.append(a);
   L.popup({ minWidth: 240, maxWidth: 280, autoPanPaddingTopLeft: pads().paddingTopLeft, autoPanPaddingBottomRight: pads().paddingBottomRight }).setLatLng(s.at).setContent(box).openOn(map);
+  folded = fold;
 }
 
+const query = () => norm($('find').value);
 function matches() {
-  const q = norm($('find').value.trim());
+  const q = query();
   const pool = page.all.filter((s) => !page.off.has(s.g) && fits(s) && (price(s) != null || page.priced === false));
   if (!q) return pool;
   const town = pool.filter((s) => s.town.startsWith(q)); // a town beats streets named after it
-  return town.length ? town : pool.filter((s) => s.key.includes(q));
+  if (town.length) return town;
+  const words = q.split(' ');
+  return pool.filter((s) => words.every((w) => s.key.includes(w)));
 }
 
 // Smaller towns come from the stations' own addresses, for closer zooms.
@@ -112,14 +132,16 @@ function draw() {
   const color = (p) => COLORS[page.steps.filter((d) => p > low + d + 0.001).length];
   $('low').textContent = kr(low); $('high').textContent = `over ${kr(top)} ${page.unit}`;
   const z = map.getZoom(), rows = matches().map((s) => ({ s, p: price(s) })), { box } = clear();
-  const seen = rows.filter((r) => box.contains(r.s.at)), known = seen.filter((r) => r.p != null);
+  const inView = rows.filter((r) => box.contains(r.s.at));
+  // A search lists everything it found; otherwise the list follows the map.
+  const seen = query() ? [...rows] : inView, known = seen.filter((r) => r.p != null);
   pins.clearLayers(); towns.clearLayers();
-  names(z, z >= 11 ? known : []);
+  names(z, z >= 11 ? inView.filter((r) => r.p != null) : []);
   const dot = (s, r, fill) => L.circleMarker(s.at, { renderer: dots, radius: r, weight: 1, color: '#fff', fillColor: fill, fillOpacity: 1 }).on('click', () => show(s)).addTo(pins);
   // Stations without a price go underneath, small and grey; then dearest to cheapest.
   for (const { s, p } of rows) if (p == null) dot(s, z < 9 ? 2.5 : z < 11 ? 4 : 6, '#9aa0a8');
   if (z >= 11) {
-    for (const { s, p } of known) {
+    for (const { s, p } of inView) if (p != null) {
       const t = el('span', kr(p)); t.style.background = color(p);
       L.marker(s.at, { title: `${s.n}: ${kr(p)} ${page.unit}`, icon: L.divIcon({ className: 'pin', html: t, iconSize: [0, 0] }), zIndexOffset: Math.round(-p * 1000) }).on('click', () => show(s)).addTo(pins);
     }
@@ -139,10 +161,10 @@ function draw() {
     mid.append(el('strong', s.n), el('small', place(s) || s.b));
     if (p != null && p - least > 0.004) cost.append(el('small', `+${kr(p - least)}`));
     b.append(el('i', badge(s.b)), mid, cost);
-    b.onclick = () => { go(s.at, Math.max(map.getZoom(), 13)); show(s); };
+    b.onclick = () => { $('find').blur(); folded = foldForPopup(); go(s.at, Math.max(map.getZoom(), 13)); show(s); };
     li.append(b); return li;
   }));
-  if (!seen.length) $('list').append(el('p', 'No stations match here. Zoom out, or change the search or filters.'));
+  if (!seen.length) $('list').append(el('p', query() ? `Nothing found for "${$('find').value.trim()}". Check the spelling, or try a postcode.` : 'No stations here. Zoom out, or change the filters.'));
 }
 
 let timer;
@@ -150,9 +172,18 @@ $('find').oninput = () => { clearTimeout(timer); timer = setTimeout(() => {
   map.closePopup();
   const m = matches();
   if ($('find').value.trim() && m.length) map.fitBounds(L.latLngBounds(m.map((s) => s.at)), { ...pads(), maxZoom: 13, animate: false });
+  $('panel').scrollTop = 0; $('list').scrollTop = 0;
   draw();
 }, 300); };
-$('form').onsubmit = (e) => e.preventDefault();
+$('form').onsubmit = (e) => { e.preventDefault(); $('find').blur(); };
+$('done').onclick = () => $('find').blur();
+$('find').onfocus = () => { document.body.classList.add('typing'); $('panel').classList.remove('small'); $('grip').setAttribute('aria-expanded', true); $('panel').scrollTop = 0; };
+$('find').onblur = () => {
+  document.body.classList.remove('typing');
+  if (phone.matches) $('panel').scrollTop = query() ? $('form').offsetTop : 0; // keep the results in sight
+};
+// A tap on a result must reach it before the sheet moves.
+for (const id of ['list', 'done']) $(id).onmousedown = (e) => e.preventDefault();
 const chip = (box, type, id, label, on, change) => {
   const l = el('label', null, 'chip'), c = el('input'); c.type = type; c.name = box; c.id = id; c.checked = on;
   c.onchange = () => { change(c); map.closePopup(); draw(); };
@@ -187,7 +218,7 @@ for (const n of Object.keys(PAGES)) { link(`tab-${n}`, n); link(`home-${n}`, n, 
 link('to-home', 'home', true);
 addEventListener('hashchange', () => { if (page.groups) visit(fromHash()); });
 $('grip').onclick = () => {
-  const small = $('panel').classList.toggle('small');
+  const small = $('panel').classList.toggle('small'); folded = false;
   $('panel').scrollTop = 0; $('grip').setAttribute('aria-expanded', !small); setTimeout(draw, 300);
 };
 map.on('moveend', draw);
@@ -244,6 +275,10 @@ $('mode').onclick = () => {
 new MutationObserver(mode).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 night.addEventListener('change', mode);
 mode();
+
+// An app icon reopens the same page, so fetch newer prices after half an hour away.
+const opened = Date.now();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - opened > 18e5) location.reload(); });
 
 Promise.all(['data/stations.json', 'map.json', 'data/ev.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw Error(r.status); return r.json(); }))).then(([{ t: taken, late, s: st }, geo, ev]) => {
   const flip = (ps) => ps.map((p) => p.map((r) => r.map(([x, y]) => [y, x])));

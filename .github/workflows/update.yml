@@ -1,0 +1,49 @@
+name: Update prices
+on:
+  schedule:
+    - cron: '23 * * * *' # every hour
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: node collect/fuel.js
+        env:
+          NO_LOOKUP: '1'
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+      # If the charging feed is down, keep the last charging prices; the page shows their time.
+      - run: python3 collect/ev.py || curl -fsS "${SITE_URL%/}/data/ev.json" -o site/data/ev.json
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      # GitHub stops hourly jobs after 60 days without a change, so make one each month.
+      - name: Monthly sign of life
+        run: |
+          month=$(date +%Y-%m)
+          [ "$(cat .last-month 2>/dev/null)" = "$month" ] && exit 0
+          echo "$month" > .last-month
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .last-month && git commit -m "Still running $month" && git push

@@ -1,0 +1,276 @@
+{
+const $ = (i) => document.getElementById(i);
+const COLORS = ['#1f5eff', '#4a6fc4', '#6b7078', '#c2531a', '#d6263b'];
+const kr = (n) => n.toFixed(2).replace('.', ',');
+const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
+// So "arhus", "århus" and "aarhus" all match.
+const norm = (s) => s.toLowerCase().replace(/å|aa/g, 'a').replace(/ø/g, 'o').replace(/æ/g, 'ae');
+const TOWNS = [['København', 55.676, 12.568, 0], ['Aarhus', 56.157, 10.21, 0], ['Odense', 55.396, 10.388, 0], ['Aalborg', 57.048, 9.919, 0], ['Esbjerg', 55.467, 8.452, 0], ['Rønne', 55.101, 14.706, 0],
+  ['Randers', 56.46, 10.036, 8], ['Kolding', 55.49, 9.472, 8], ['Horsens', 55.861, 9.85, 8], ['Vejle', 55.709, 9.536, 9], ['Roskilde', 55.641, 12.08, 8], ['Herning', 56.139, 8.974, 8], ['Silkeborg', 56.17, 9.545, 8], ['Næstved', 55.23, 11.761, 8], ['Viborg', 56.453, 9.402, 8], ['Sønderborg', 54.914, 9.792, 8], ['Hjørring', 57.464, 9.982, 8], ['Helsingør', 56.036, 12.614, 8], ['Svendborg', 55.06, 10.607, 8], ['Nykøbing F', 54.769, 11.874, 8], ['Skagen', 57.721, 10.584, 8], ['Thisted', 56.955, 8.694, 8], ['Slagelse', 55.403, 11.355, 9], ['Køge', 55.458, 12.182, 9], ['Haderslev', 55.254, 9.49, 9]];
+
+// The two pages. A station is { b: company, n: name, s: street, z: postcode, c: town, at, p: [[label, kind, price]] };
+// kind is the position in `kinds` below, and price is null where the company publishes none.
+const PAGES = {
+  fuel: { kinds: ['Petrol 95', 'Premium petrol', 'Diesel', 'Premium diesel', 'HVO'], kind: 0, steps: [0.1, 0.3, 0.6, 1], unit: 'kr/l', who: 'brands', off: new Set(), all: [] },
+  ev: { kinds: ['Up to 22 kW', '23–99 kW', '100+ kW'], any: 'Any speed', kind: -1, steps: [0.5, 1, 1.5, 2], unit: 'kr/kWh', who: 'operators', off: new Set(), all: [], priced: false },
+};
+const BADGE = { 'Circle K': 'K', INGO: 'INGO', Clever: 'CL', Norlys: 'NO', Spirii: 'SP', 'Shell Recharge': 'SH', 'Unknown operator': '?' };
+const badge = (b) => BADGE[b] ?? (b.length < 6 ? b : (b.match(/[A-ZÆØÅ]/g) ?? [b[0]]).slice(0, 2).join(''));
+let page = PAGES.fuel;
+
+// The panel floats over the map, so "on the map" means the part it leaves uncovered.
+const phone = matchMedia('(max-width:720px)');
+const pads = () => {
+  const r = $('panel').getBoundingClientRect();
+  return phone.matches ? { paddingTopLeft: [16, 60], paddingBottomRight: [16, innerHeight - r.top + 16] } : { paddingTopLeft: [r.right + 16, 24], paddingBottomRight: [24, 24] };
+};
+const map = L.map('map', { preferCanvas: true, minZoom: 6, maxZoom: 16, zoomControl: false }).fitBounds([[54.6, 8.1], [57.75, 12.9]], pads());
+L.control.zoom({ position: 'topright' }).addTo(map);
+const clear = () => {
+  const r = $('panel').getBoundingClientRect(), { x, y } = map.getSize();
+  const [a, b] = phone.matches ? [[0, 0], [x, r.top]] : [[r.right, 0], [x, y]];
+  return { a, b, box: L.latLngBounds(map.containerPointToLatLng(a), map.containerPointToLatLng(b)) };
+};
+function go(at, z) {
+  const { a, b } = clear(), size = map.getSize();
+  const shift = L.point(size.x / 2 - (a[0] + b[0]) / 2, size.y / 2 - (a[1] + b[1]) / 2);
+  map.setView(map.unproject(map.project(at, z).add(shift), z), z, { animate: false });
+}
+map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap contributors, Overture Maps, Natural Earth. Prices: OK, Circle K, Q8, Shell, OIL!, Spirii');
+map.createPane('land').style.zIndex = 250;
+for (const [n, z] of [['casing', 300], ['roads', 310]]) { const p = map.createPane(n); p.style.zIndex = z; p.style.pointerEvents = 'none'; }
+const pins = L.layerGroup().addTo(map);
+const towns = L.layerGroup().addTo(map);
+const dots = L.canvas({ padding: 0.3, tolerance: 6 });
+
+const fits = (s) => page.kind < 0 || s.p.some((x) => x[1] === page.kind);
+const price = (s) => { const p = s.p.filter((x) => x[2] != null && (page.kind < 0 || x[1] === page.kind)).map((x) => x[2]); return p.length ? Math.min(...p) : null; };
+const place = (s) => [s.s, `${s.z} ${s.c}`.trim() || (s.w && `Near ${s.w}`)].filter(Boolean).join(', ');
+
+function show(s) {
+  const box = el('div', null, 'pop'), t = el('table');
+  box.append(el('h3', s.n), el('p', [page === PAGES.ev && s.n !== s.b && s.b, place(s)].filter(Boolean).join(' · ')));
+  for (const p of s.p) t.insertRow().append(el('td', p[0]), el('td', p[2] == null ? 'No price' : `${kr(p[2])} kr`));
+  box.append(t);
+  const priced = s.p.some((p) => p[2] != null);
+  for (const f of s.f ?? []) box.append(el('p', f));
+  if (s.v) box.append(el('p', 'The price changes through the day.'));
+  if (page === PAGES.ev && s.p.some((p) => p[2] != null && p[2] < 2.5)) box.append(el('p', 'Unusually low price. This may be a company or residents\' charger, so check that you can use it.'));
+  if (s.o && s.b === 'OK' && priced) box.append(el('p', "OK's guide price. Some sites differ."));
+  if (s.o && !priced) box.append(el('p', `Check the price in ${s.b === 'Unknown operator' ? "the operator's" : `the ${s.b}`} app or at the charger.`));
+  if (s.r) box.append(el('p', 'Approximate location: only the road is known.'));
+  const a = el('a', 'Open in Google Maps');
+  a.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page === PAGES.ev ? s.at.join(',') : `${s.b} ${s.s}, ${s.z} ${s.c}`)}`;
+  box.append(a);
+  L.popup({ minWidth: 240, maxWidth: 280, autoPanPaddingTopLeft: pads().paddingTopLeft, autoPanPaddingBottomRight: pads().paddingBottomRight }).setLatLng(s.at).setContent(box).openOn(map);
+}
+
+function matches() {
+  const q = norm($('find').value.trim());
+  const pool = page.all.filter((s) => !page.off.has(s.g) && fits(s) && (price(s) != null || page.priced === false));
+  if (!q) return pool;
+  const town = pool.filter((s) => s.town.startsWith(q)); // a town beats streets named after it
+  return town.length ? town : pool.filter((s) => s.key.includes(q));
+}
+
+// Smaller towns come from the stations' own addresses, for closer zooms.
+function addTowns(all) {
+  const have = new Set(TOWNS.map((t) => norm(t[0]))), groups = new Map();
+  for (const s of all) if (s.b === 'OK') {
+    const n = s.c.replace(/\s+([NSVØCK]|NV|NØ|SV|SØ)\.?$/i, '');
+    if (!have.has(norm(n))) groups.set(n, [...(groups.get(n) ?? []), s.at]);
+  }
+  for (const [n, at] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
+    const mid = L.latLngBounds(at).getCenter();
+    if (at.every((p) => map.distance(p, mid) < 4000)) TOWNS.push([n, mid.lat, mid.lng, at.length > 1 ? 9 : 10]);
+  }
+}
+
+// Biggest towns first; a name that would touch one already placed is left out.
+function names(z, prices) {
+  const pins = prices.map((r) => map.latLngToContainerPoint(r.s.at));
+  const placed = [], view = map.getBounds().pad(0.05);
+  for (const [n, a, b, min] of TOWNS) {
+    if (z < min || !view.contains([a, b])) continue;
+    const big = min === 0, size = big ? 19 : min < 9 ? 17 : 15;
+    const at = map.latLngToContainerPoint([a, b]), w = n.length * size * 0.31 + 5;
+    // Close in, slide the name up or down until it covers no price.
+    const free = (o) => !placed.some((p) => Math.abs(p.x - at.x) < p.w + w && Math.abs(p.y - at.y - o) < 21)
+      && !pins.some((p) => Math.abs(p.x - at.x) < w + 24 && Math.abs(p.y - at.y - o) < 22);
+    const steps = pins.length ? [-15, 20, -40, 45, -65, 70, -90, 95, -120, 125, -150, 155] : [-15];
+    const dy = steps.slice(0, big ? 12 : 8).find(free);
+    if (dy == null) continue;
+    placed.push({ x: at.x, y: at.y + dy, w });
+    L.tooltip({ permanent: true, direction: 'center', offset: [0, dy], className: big ? 'town big' : min < 9 ? 'town mid' : 'town', opacity: 1, interactive: false }).setLatLng([a, b]).setContent(el('span', n)).addTo(towns);
+  }
+}
+
+function draw() {
+  const base = page.all.map(price).filter((p) => p != null).sort((a, b) => a - b);
+  if (!base.length) return;
+  const low = base[Math.floor(base.length * 0.05)], top = low + page.steps[3];
+  const color = (p) => COLORS[page.steps.filter((d) => p > low + d + 0.001).length];
+  $('low').textContent = kr(low); $('high').textContent = `over ${kr(top)} ${page.unit}`;
+  const z = map.getZoom(), rows = matches().map((s) => ({ s, p: price(s) })), { box } = clear();
+  const seen = rows.filter((r) => box.contains(r.s.at)), known = seen.filter((r) => r.p != null);
+  pins.clearLayers(); towns.clearLayers();
+  names(z, z >= 11 ? known : []);
+  const dot = (s, r, fill) => L.circleMarker(s.at, { renderer: dots, radius: r, weight: 1, color: '#fff', fillColor: fill, fillOpacity: 1 }).on('click', () => show(s)).addTo(pins);
+  // Stations without a price go underneath, small and grey; then dearest to cheapest.
+  for (const { s, p } of rows) if (p == null) dot(s, z < 9 ? 2.5 : z < 11 ? 4 : 6, '#9aa0a8');
+  if (z >= 11) {
+    for (const { s, p } of known) {
+      const t = el('span', kr(p)); t.style.background = color(p);
+      L.marker(s.at, { title: `${s.n}: ${kr(p)} ${page.unit}`, icon: L.divIcon({ className: 'pin', html: t, iconSize: [0, 0] }), zIndexOffset: Math.round(-p * 1000) }).on('click', () => show(s)).addTo(pins);
+    }
+  } else {
+    for (const { s, p } of rows.filter((r) => r.p != null).sort((a, b) => b.p - a.p)) dot(s, z < 9 ? 4 : 6, color(p));
+  }
+  const n = known.length, least = n ? Math.min(...known.map((r) => r.p)) : 0, num = (x) => el('b', x.toLocaleString('en-GB'));
+  $('low1').textContent = n ? kr(least) : '–';
+  const lines = [];
+  if (page === PAGES.ev) lines.push(num(n), ' with a price', el('br'), num(seen.length - n), ' without');
+  else if (n) lines.push(num(n), n === 1 ? ' station' : ' stations');
+  if (n) lines.push(el('br'), 'Average ', el('b', kr(known.reduce((t, r) => t + r.p, 0) / n)));
+  if (n && page === PAGES.fuel) lines.push(el('br'), 'Highest ', el('b', kr(Math.max(...known.map((r) => r.p)))));
+  $('more').replaceChildren(...lines);
+  $('list').replaceChildren(...seen.sort((a, b) => (a.p ?? 1e9) - (b.p ?? 1e9) || a.s.n.localeCompare(b.s.n, 'da')).slice(0, 100).map(({ s, p }) => {
+    const li = el('li'), b = el('button'), mid = el('span'), cost = el('em', p == null ? '–' : kr(p)); b.type = 'button';
+    mid.append(el('strong', s.n), el('small', place(s) || s.b));
+    if (p != null && p - least > 0.004) cost.append(el('small', `+${kr(p - least)}`));
+    b.append(el('i', badge(s.b)), mid, cost);
+    b.onclick = () => { go(s.at, Math.max(map.getZoom(), 13)); show(s); };
+    li.append(b); return li;
+  }));
+  if (!seen.length) $('list').append(el('p', 'No stations match here. Zoom out, or change the search or filters.'));
+}
+
+let timer;
+$('find').oninput = () => { clearTimeout(timer); timer = setTimeout(() => {
+  map.closePopup();
+  const m = matches();
+  if ($('find').value.trim() && m.length) map.fitBounds(L.latLngBounds(m.map((s) => s.at)), { ...pads(), maxZoom: 13, animate: false });
+  draw();
+}, 300); };
+$('form').onsubmit = (e) => e.preventDefault();
+const chip = (box, type, id, label, on, change) => {
+  const l = el('label', null, 'chip'), c = el('input'); c.type = type; c.name = box; c.id = id; c.checked = on;
+  c.onchange = () => { change(c); map.closePopup(); draw(); };
+  l.append(c, el('span', label)); $(box).append(l);
+};
+function open(name) {
+  page = PAGES[name];
+  for (const n of Object.keys(PAGES)) $(`tab-${n}`).setAttribute('aria-pressed', PAGES[n] === page);
+  $('when').textContent = page.note;
+  $('unit').textContent = `Cheapest here, ${page.unit}`;
+  for (const box of ['fuels', 'brands']) $(box).replaceChildren(el('legend', box === 'fuels' ? (page.any ? 'Speed' : 'Fuel') : 'Companies'));
+  if (page.any) chip('fuels', 'radio', 'kind-any', page.any, page.kind < 0, () => { page.kind = -1; });
+  page.kinds.forEach((k, i) => chip('fuels', 'radio', `kind-${i}`, k, page.kind === i, () => { page.kind = i; }));
+  if (page.any) chip('fuels', 'checkbox', 'priced', 'Only with a price', page.priced, (c) => { page.priced = c.checked; });
+  const { off, who, groups } = page;
+  const sum = () => { $('brandsum').textContent = off.size ? `${groups.length - off.size} of ${groups.length} ${who}` : `All ${who}`; };
+  for (const b of groups) chip('brands', 'checkbox', `brand-${b.replace(/\W/g, '')}`, b, !off.has(b), (c) => { c.checked ? off.delete(b) : off.add(b); sum(); });
+  sum(); map.closePopup(); draw();
+}
+// No address, or #home, is the home screen; #fuel and #ev go straight to a page.
+const fromHash = () => { const n = location.hash.slice(1); return n in PAGES ? n : 'home'; };
+function visit(name, focus) {
+  const home = name === 'home';
+  document.body.classList.toggle('at-home', home);
+  $('home').inert = !home;
+  for (const n of ['map', 'panel', 'key']) $(n).inert = home;
+  if (!home && (PAGES[name] !== page || !$('fuels').querySelector('input'))) open(name);
+  if (focus) $(home ? 'home-fuel' : `tab-${name}`).focus({ preventScroll: true });
+}
+const link = (id, name, focus) => { $(id).onclick = () => { visit(name, focus); try { location.hash = name; } catch { /* a bookmarkable address is optional */ } }; };
+for (const n of Object.keys(PAGES)) { link(`tab-${n}`, n); link(`home-${n}`, n, true); }
+link('to-home', 'home', true);
+addEventListener('hashchange', () => { if (page.groups) visit(fromHash()); });
+$('grip').onclick = () => {
+  const small = $('panel').classList.toggle('small');
+  $('panel').scrollTop = 0; $('grip').setAttribute('aria-expanded', !small); setTimeout(draw, 300);
+};
+map.on('moveend', draw);
+new ResizeObserver(() => map.invalidateSize()).observe($('map'));
+
+// Lines are stored as text: each point is the step from the last, in units of 0.00005 degrees.
+function decode(t) {
+  const out = []; let i = 0, a = 0, b = 0;
+  const next = () => { let r = 0, sh = 0, c; do { c = t.charCodeAt(i++) - 63; r |= (c & 31) << sh; sh += 5; } while (c >= 32); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < t.length) { a += next(); b += next(); out.push([a / 20000, b / 20000]); }
+  return out;
+}
+
+// Motorway, trunk, primary, secondary, tertiary: the zoom each appears at, and its width there and closer in.
+const ROADS = [{ from: 6, w: 1.6 }, { from: 6, w: 1.4 }, { from: 8, w: 1.1 }, { from: 9, w: 0.8 }, { from: 11, w: 0.8 }];
+let land;
+const width = (r) => r.w + Math.max(0, map.getZoom() - 7) * (r.from < 8 ? 0.6 : 0.4);
+function paint() {
+  if (!land) return;
+  const probe = el('i'); document.body.append(probe);
+  const get = (v) => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+  const [a, b, c, major, main, minor, edge] = ['--land', '--other', '--coast', '--motorway', '--main', '--minor', '--edge'].map(get); probe.remove();
+  land.den.setStyle({ fillColor: a, color: c }); land.oth.setStyle({ fillColor: b, color: b });
+  const z = map.getZoom();
+  land.roads.forEach((r, i) => {
+    const show = z >= ROADS[i].from, w = width(ROADS[i]);
+    r.line.setStyle({ color: i < 2 ? major : i === 2 ? main : minor, weight: w });
+    show ? r.line.addTo(map) : r.line.remove();
+    if (r.casing) { r.casing.setStyle({ color: edge, weight: w + 2 }); show && z >= 10 ? r.casing.addTo(map) : r.casing.remove(); }
+  });
+  for (const i of [4, 3, 2, 1, 0]) if (map.hasLayer(land.roads[i].line)) land.roads[i].line.bringToFront();
+}
+map.on('zoomend', paint);
+
+// Follows claude.ai or the device until the button is used; that choice is then remembered.
+// The colours hang on a class on <body>, because the page around this one controls <html>.
+const root = document.documentElement, night = matchMedia('(prefers-color-scheme: dark)');
+let chosen = null;
+try { const m = localStorage.getItem('mode'); if (m === 'light' || m === 'dark') chosen = m; } catch { /* storage is optional */ }
+const now = () => chosen ?? (['light', 'dark'].includes(root.dataset.theme) ? root.dataset.theme : night.matches ? 'dark' : 'light');
+const mode = () => {
+  const dark = now() === 'dark';
+  document.body.classList.toggle('dark', dark);
+  $('mode').dataset.now = now();
+  $('mode').title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  $('mode').setAttribute('aria-label', $('mode').title);
+  paint();
+};
+$('mode').onclick = () => {
+  chosen = now() === 'dark' ? 'light' : 'dark';
+  mode();
+  try { localStorage.setItem('mode', chosen); } catch { /* storage is optional */ }
+};
+new MutationObserver(mode).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+night.addEventListener('change', mode);
+mode();
+
+Promise.all(['data/stations.json', 'map.json', 'data/ev.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw Error(r.status); return r.json(); }))).then(([{ t: taken, late, s: st }, geo, ev]) => {
+  const flip = (ps) => ps.map((p) => p.map((r) => r.map(([x, y]) => [y, x])));
+  const opt = { pane: 'land', renderer: L.svg({ pane: 'land', padding: 0.5 }), interactive: false, fillOpacity: 1, weight: 1 };
+  land = { oth: L.polygon(flip(geo.others), opt).addTo(map), den: L.polygon(geo.denmark.map((p) => p.map(decode)), opt).addTo(map) };
+  const top = L.canvas({ pane: 'roads', padding: 0.3 }), under = L.canvas({ pane: 'casing', padding: 0.3 });
+  land.roads = geo.roads.map((r, i) => {
+    const lines = r.map(decode), o = { interactive: false, opacity: 1, smoothFactor: 1.2 };
+    return { line: L.polyline(lines, { ...o, renderer: top }), casing: i < 3 ? L.polyline(lines, { ...o, renderer: under }) : null };
+  });
+  paint();
+  PAGES.fuel.all = st; PAGES.ev.all = ev.s;
+  const time = (t) => new Date(t).toLocaleString('en-GB', { timeZone: 'Europe/Copenhagen', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const old = (t) => (Date.now() - new Date(t) > 4 * 3600e3 ? 'These may be out of date.' : 'Updated about once an hour.');
+  PAGES.fuel.note = `Prices from ${time(taken)}. ${old(taken)}${late.length ? ` Older prices for ${late.join(', ')}.` : ''} Without Go'on, Uno-X and independents.`;
+  PAGES.ev.note = `Pay-as-you-go prices from ${time(ev.t)}. ${old(ev.t)} Many change every 15 minutes.`;
+  for (const p of Object.values(PAGES)) {
+    const count = new Map();
+    for (const s of p.all) { s.key = norm(`${s.n} ${s.b} ${s.s} ${s.z || s.wz || ''} ${s.c}`); s.town = norm(s.c || s.w || ''); count.set(s.b, (count.get(s.b) ?? 0) + 1); }
+    // Companies with only a few stations share one filter button.
+    for (const s of p.all) s.g = count.get(s.b) >= 25 ? s.b : 'Others';
+    p.groups = [...new Set(p.all.map((s) => s.g))].sort((a, b) => (a === 'Others') - (b === 'Others') || a.localeCompare(b, 'da'));
+  }
+  addTowns(st);
+  $('n-fuel').textContent = `Compare ${st.length.toLocaleString('en-GB')} fuel stations`; $('n-ev').textContent = `Compare ${ev.s.length.toLocaleString('en-GB')} charging locations`;
+  $('home-when').textContent = `Prices from ${time(taken)}. ${old(taken)} About half of the charging locations have no price.`;
+  open('fuel');
+  visit(fromHash());
+}).catch(() => { $('when').textContent = $('home-when').textContent = 'The prices could not be loaded. Reload the page to try again.'; });
+}

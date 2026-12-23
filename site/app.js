@@ -21,10 +21,11 @@ let page = PAGES.fuel;
 
 // The panel floats over the map, so "on the map" means the part it leaves uncovered.
 const phone = matchMedia('(max-width:720px)');
-// On a phone the panel is a sheet over the lower 56% (or folded). While someone types it covers
+// On a phone the panel is a sheet over the lower 56%, or whatever height it was dragged to. While someone types it covers
 // the screen, but the map is still arranged for the sheet it goes back to.
 const sheetTop = () => map ? map.getSize().y - fold() : innerHeight * 0.44;
-const fold = () => ($('panel').classList.contains('small') ? 112 : map.getSize().y * 0.56);
+let height = null; // in pixels, once dragged
+const fold = () => ($('panel').classList.contains('small') ? 112 : height ?? map.getSize().y * 0.56);
 let map;
 const pads = () => {
   const r = $('panel').getBoundingClientRect();
@@ -177,7 +178,7 @@ $('find').oninput = () => { clearTimeout(timer); timer = setTimeout(() => {
 }, 300); };
 $('form').onsubmit = (e) => { e.preventDefault(); $('find').blur(); };
 $('done').onclick = () => $('find').blur();
-$('find').onfocus = () => { document.body.classList.add('typing'); $('panel').classList.remove('small'); $('grip').setAttribute('aria-expanded', true); $('panel').scrollTop = 0; };
+$('find').onfocus = () => { document.body.classList.add('typing'); folded = false; sheet(false); $('panel').scrollTop = 0; };
 $('find').onblur = () => {
   document.body.classList.remove('typing');
   if (phone.matches) $('panel').scrollTop = query() ? $('form').offsetTop : 0; // keep the results in sight
@@ -217,10 +218,58 @@ const link = (id, name, focus) => { $(id).onclick = () => { visit(name, focus); 
 for (const n of Object.keys(PAGES)) { link(`tab-${n}`, n); link(`home-${n}`, n, true); }
 link('to-home', 'home', true);
 addEventListener('hashchange', () => { if (page.groups) visit(fromHash()); });
-$('grip').onclick = () => {
-  const small = $('panel').classList.toggle('small'); folded = false;
-  $('panel').scrollTop = 0; $('grip').setAttribute('aria-expanded', !small); setTimeout(draw, 300);
+// Dragging the sheet. It stays where it is let go; a quick swipe folds it or opens it further.
+const FOLDED = 112, tallest = () => map.getSize().y - 120;
+function resize(px) {
+  height = px;
+  px == null ? document.body.style.removeProperty('--sheet') : document.body.style.setProperty('--sheet', `${px}px`);
+}
+function settle(small) { folded = false; sheet(small); if (small) $('panel').scrollTop = 0; setTimeout(draw, 300); }
+let drag = null, dragged = false;
+function dragStart(target, x, y, t) {
+  dragged = false;
+  if (!phone.matches || document.body.classList.contains('typing') || target.closest('#brands')) return;
+  drag = { x, y, from: fold(), on: false, grip: !!target.closest('#grip'), top: !!target.closest('.top') };
+  drag.path = [[y, t]];
+}
+/** True while the finger moves the sheet; false leaves the movement to normal scrolling. */
+function dragMove(x, y, t) {
+  if (!drag) return false;
+  const dy = y - drag.y, p = $('panel');
+  if (!drag.on) {
+    if (Math.hypot(x - drag.x, dy) < 5) return false;
+    const down = dy > 0, scrolled = p.scrollTop > 0;
+    const mine = drag.grip || p.classList.contains('small') || (down ? !scrolled : drag.top && drag.from < tallest() - 1);
+    if (!mine || Math.abs(x - drag.x) > Math.abs(dy)) { drag = null; return false; }
+    drag.on = dragged = true; p.classList.add('drag');
+    sheet(false);
+  }
+  drag.path = [...drag.path.filter((q, i, all) => t - q[1] < 100 || i === all.length - 1), [y, t]];
+  resize(Math.max(FOLDED, Math.min(tallest(), drag.from - dy)));
+  return true;
+}
+function dragEnd(t) {
+  const d = drag; drag = null;
+  if (!d?.on) return;
+  $('panel').classList.remove('drag');
+  const half = map.getSize().y * 0.56, [a, z] = [d.path[0], d.path.at(-1)];
+  // Pixels per millisecond over the last tenth of a second; a pause before letting go is no swipe.
+  const speed = t - z[1] > 80 || z[1] === a[1] ? 0 : (z[0] - a[0]) / (z[1] - a[1]);
+  if (speed > 0.6 || height < FOLDED + 30) { resize(null); return settle(true); }
+  if (speed < -0.6) resize(height < half ? null : tallest());
+  settle(false);
+}
+$('panel').addEventListener('touchstart', (e) => { e.touches.length === 1 ? dragStart(e.target, e.touches[0].clientX, e.touches[0].clientY, e.timeStamp) : dragEnd(e.timeStamp); }, { passive: true });
+$('panel').addEventListener('touchmove', (e) => { if (dragMove(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp) && e.cancelable) e.preventDefault(); }, { passive: false });
+for (const n of ['touchend', 'touchcancel']) $('panel').addEventListener(n, (e) => dragEnd(e.timeStamp));
+$('grip').onmousedown = (e) => {
+  dragStart(e.target, e.clientX, e.clientY, e.timeStamp);
+  const move = (m) => dragMove(m.clientX, m.clientY, m.timeStamp);
+  addEventListener('mousemove', move);
+  addEventListener('mouseup', (m) => { removeEventListener('mousemove', move); dragEnd(m.timeStamp); }, { once: true });
 };
+$('grip').onclick = () => { if (dragged) { dragged = false; return; } settle(!$('panel').classList.contains('small')); };
+map.on('resize', () => { if (height != null) resize(Math.max(FOLDED, Math.min(tallest(), height))); });
 map.on('moveend', draw);
 new ResizeObserver(() => map.invalidateSize()).observe($('map'));
 

@@ -113,14 +113,15 @@ ol p{margin:12px;color:var(--soft)}
 .pick strong+span{font-size:15px}
 .pick .go{width:44px;height:44px}
 #to-home{top:-4px}
-aside{inset:auto 0 0 0;width:auto;height:56%;border-radius:24px 24px 0 0;display:block;overflow:auto;overscroll-behavior:contain;transition:height .25s}
+aside{inset:auto 0 0 0;width:auto;height:var(--sheet,56%);border-radius:24px 24px 0 0;display:block;overflow:auto;overscroll-behavior:contain;transition:height .25s}
 aside.small{height:112px;overflow:hidden}
+aside.drag{transition:none}
 #grip{display:block;position:sticky;top:0;z-index:2;width:100%;height:28px;padding:0;border:0;background:var(--solid);cursor:pointer}
 #grip::before{content:"";position:absolute;inset:11px calc(50% - 20px) auto;height:5px;border-radius:9px;background:var(--soft);opacity:.5}
 .top{padding:0 16px}#mode{top:-4px}#stats{padding-inline:16px}
 ol{overflow:visible}
 #key{inset:14px auto auto 14px}
-.leaflet-bottom.leaflet-right{bottom:56%}
+.leaflet-bottom.leaflet-right{bottom:var(--sheet,56%)}
 #fuels{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
 #fuels .chip{flex:none}
 .typing aside{height:100%;border-radius:0;transition:none}

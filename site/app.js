@@ -253,27 +253,16 @@ function paint() {
 }
 map.on('zoomend', paint);
 
-// Follows claude.ai or the device until the button is used; that choice is then remembered.
-// The colours hang on a class on <body>, because the page around this one controls <html>.
-const root = document.documentElement, night = matchMedia('(prefers-color-scheme: dark)');
-let chosen = null;
-try { const m = localStorage.getItem('mode'); if (m === 'light' || m === 'dark') chosen = m; } catch { /* storage is optional */ }
-const now = () => chosen ?? (['light', 'dark'].includes(root.dataset.theme) ? root.dataset.theme : night.matches ? 'dark' : 'light');
+// Always opens in light mode; the button switches until the page is closed.
+let dark = false;
 const mode = () => {
-  const dark = now() === 'dark';
   document.body.classList.toggle('dark', dark);
-  $('mode').dataset.now = now();
+  $('mode').dataset.now = dark ? 'dark' : 'light';
   $('mode').title = dark ? 'Switch to light mode' : 'Switch to dark mode';
   $('mode').setAttribute('aria-label', $('mode').title);
   paint();
 };
-$('mode').onclick = () => {
-  chosen = now() === 'dark' ? 'light' : 'dark';
-  mode();
-  try { localStorage.setItem('mode', chosen); } catch { /* storage is optional */ }
-};
-new MutationObserver(mode).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-night.addEventListener('change', mode);
+$('mode').onclick = () => { dark = !dark; mode(); };
 mode();
 
 // An app icon reopens the same page, so fetch newer prices after half an hour away.

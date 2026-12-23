@@ -1,6 +1,6 @@
 {
 const $ = (i) => document.getElementById(i);
-const COLORS = ['#1f5eff', '#4a6fc4', '#6b7078', '#c2531a', '#d6263b'];
+const COLORS = ['#1f5eff', '#0b7a75', '#8a6100', '#c2410c', '#c0143c'];
 const kr = (n) => n.toFixed(2).replace('.', ',');
 const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
 // So "arhus", "århus" and "aarhus" all match, and so do the English names.
@@ -138,9 +138,9 @@ function draw() {
   const seen = query() ? [...rows] : inView, known = seen.filter((r) => r.p != null);
   pins.clearLayers(); towns.clearLayers();
   names(z, z >= 11 ? inView.filter((r) => r.p != null) : []);
-  const dot = (s, r, fill) => L.circleMarker(s.at, { renderer: dots, radius: r, weight: 1, color: '#fff', fillColor: fill, fillOpacity: 1 }).on('click', () => show(s)).addTo(pins);
-  // Stations without a price go underneath, small and grey; then dearest to cheapest.
-  for (const { s, p } of rows) if (p == null) dot(s, z < 9 ? 2.5 : z < 11 ? 4 : 6, '#9aa0a8');
+  const dot = (s, r, fill, edge = '#fff') => L.circleMarker(s.at, { renderer: dots, radius: r, weight: fill === '#fff' || fill === '#24282e' ? 1.5 : 1, color: edge, fillColor: fill, fillOpacity: 1 }).on('click', () => show(s)).addTo(pins);
+  // Stations without a price go underneath, small and hollow; then dearest to cheapest.
+  for (const { s, p } of rows) if (p == null) dot(s, z < 9 ? 2.5 : z < 11 ? 4 : 6, dark ? '#24282e' : '#fff', dark ? '#8b939d' : '#6b7078');
   if (z >= 11) {
     for (const { s, p } of inView) if (p != null) {
       const t = el('span', kr(p)); t.style.background = color(p);
@@ -311,7 +311,7 @@ const mode = () => {
   $('mode').setAttribute('aria-label', $('mode').title);
   paint();
 };
-$('mode').onclick = () => { dark = !dark; mode(); };
+$('mode').onclick = () => { dark = !dark; mode(); draw(); };
 mode();
 
 // An app icon reopens the same page, so fetch newer prices after half an hour away.

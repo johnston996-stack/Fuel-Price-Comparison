@@ -11,8 +11,8 @@
 <link rel="stylesheet" href="leaflet.css">
 <style>@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(geist.woff2) format('woff2')}</style>
 <style>
-body{color-scheme:light;--glass:#ffffffe8;--solid:#fff;--ink:#0c0d0f;--soft:#5b6068;--line:#0c0d0f17;--fill:#0c0d0f0d;--sea:#dfe4e8;--land:#fff;--other:#eceff1;--coast:#b9c0c7;--motorway:#8a939d;--main:#b7bec6;--minor:#d5dade;--edge:#fff;--accent:#1f5eff;--shade:0 1px 2px #0000001a,0 12px 40px #00000024}
-body.dark{color-scheme:dark;--glass:#17181be8;--solid:#17181b;--ink:#f5f6f7;--soft:#a3a8b0;--line:#ffffff1c;--fill:#ffffff14;--sea:#0b0c0e;--land:#1d1f23;--other:#131417;--coast:#3a3e45;--motorway:#848c97;--main:#5d646e;--minor:#3b4047;--edge:#1d1f23;--accent:#7ea2ff}
+body{color-scheme:light;--glass:#ffffffe8;--solid:#fff;--ink:#0c0d0f;--soft:#5b6068;--line:#0c0d0f17;--fill:#0c0d0f0d;--sea:#c9e0ee;--land:#fbfaf6;--other:#e7e7e1;--coast:#86aac0;--motorway:#e8b23a;--main:#a9b1bb;--minor:#d9dcdf;--edge:#fff;--accent:#1f5eff;--page:#dfe4e8;--shade:0 1px 2px #0000001a,0 12px 40px #00000024}
+body.dark{color-scheme:dark;--page:#0b0c0e;--glass:#17181be8;--solid:#17181b;--ink:#f5f6f7;--soft:#a3a8b0;--line:#ffffff1c;--fill:#ffffff14;--sea:#0c1c2a;--land:#24282e;--other:#181b1f;--coast:#45657d;--motorway:#b98e2f;--main:#747d89;--minor:#434950;--edge:#24282e;--accent:#7ea2ff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:var(--sea);color:var(--ink);font:15px/1.4 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -61,8 +61,9 @@ ol small{font-size:13px;color:var(--soft)}
 ol em{font-style:normal;text-align:end;font-size:18px;font-weight:600;letter-spacing:-.02em}
 ol em small{font-weight:400;letter-spacing:0}
 ol p{margin:12px;color:var(--soft)}
-#key{right:16px;bottom:36px;display:flex;gap:10px;align-items:center;padding:9px 14px;border-radius:99px;font-size:13px}
-#key i{width:90px;height:6px;border-radius:9px;background:linear-gradient(90deg,#1f5eff 0 20%,#4a6fc4 20% 40%,#6b7078 40% 60%,#c2531a 60% 80%,#d6263b 80%)}
+#key{right:16px;bottom:36px;display:flex;gap:12px;align-items:center;padding:8px 16px;border-radius:20px;font-size:13px}
+#key .end{line-height:1.25;color:var(--soft);font-size:12px}#key .end b{display:block;color:var(--ink);font-size:13px;font-weight:600}
+#key i{width:90px;height:6px;border-radius:9px;background:linear-gradient(90deg,#1f5eff 0 20%,#0b7a75 20% 40%,#8a6100 40% 60%,#c2410c 60% 80%,#c0143c 80%)}
 .pin span{position:absolute;transform:translate(-50%,-50%);padding:5px 9px;font:600 13px/1 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff;border-radius:99px;box-shadow:0 0 0 2px var(--solid),0 3px 10px #0004;white-space:nowrap;transition:transform .15s}
 .pin:hover{z-index:9999!important}.pin:hover span{transform:translate(-50%,-50%) scale(1.12)}
 .leaflet-tooltip.town{background:none;border:0;box-shadow:none;padding:0;font:600 14px/1.2 Geist,system-ui,sans-serif;letter-spacing:-.01em;color:var(--ink);-webkit-text-stroke:5px var(--land);paint-order:stroke fill}
@@ -83,7 +84,7 @@ ol p{margin:12px;color:var(--soft)}
 #to-home{position:absolute;top:14px;right:64px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:14px;background:var(--fill);cursor:pointer}
 #to-home:hover{background:var(--line)}
 #to-home svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#home{position:fixed;inset:0;z-index:2000;overflow:auto;display:grid;background:var(--sea);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+#home{position:fixed;inset:0;z-index:2000;overflow:auto;display:grid;background:var(--page);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
 .at-home #home{opacity:1;visibility:visible}
 #home>div{width:min(1040px,100%);box-sizing:border-box;margin:auto;padding:24px}
 #home h2{margin:0;font-size:clamp(32px,4.6vw,56px);line-height:1.05;font-weight:600;letter-spacing:-.045em;text-wrap:balance}
@@ -159,7 +160,7 @@ body:has(aside.small) .leaflet-bottom.leaflet-right{bottom:112px}
 <div id="stats"><div><p><span id="unit">Cheapest here, kr/l</span><span id="low1">–</span></p></div><div><p id="more"></p></div></div>
 <ol id="list" aria-label="Cheapest stations on the map"></ol>
 </aside>
-<div id="key"><span id="low"></span><i></i><span id="high"></span></div>
+<div id="key"><span class="end"><b>Cheap</b><span id="low"></span></span><i></i><span class="end"><b>Dear</b><span id="high"></span></span></div>
 <script src="leaflet.js"></script>
 <script src="app.js"></script>
 </body></html>

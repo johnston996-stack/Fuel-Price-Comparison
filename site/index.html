@@ -11,11 +11,11 @@
 <link rel="stylesheet" href="leaflet.css">
 <style>@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(geist.woff2) format('woff2')}</style>
 <style>
-body{color-scheme:light;--glass:#ffffffe8;--solid:#fff;--ink:#0c0d0f;--soft:#5b6068;--line:#0c0d0f17;--fill:#0c0d0f0d;--sea:#c9e0ee;--land:#fbfaf6;--other:#e7e7e1;--coast:#86aac0;--motorway:#e8b23a;--main:#a9b1bb;--minor:#d9dcdf;--edge:#fff;--accent:#1f5eff;--page:#dfe4e8;--shade:0 1px 2px #0000001a,0 12px 40px #00000024}
-body.dark{color-scheme:dark;--page:#0b0c0e;--glass:#17181be8;--solid:#17181b;--ink:#f5f6f7;--soft:#a3a8b0;--line:#ffffff1c;--fill:#ffffff14;--sea:#0c1c2a;--land:#24282e;--other:#181b1f;--coast:#45657d;--motorway:#b98e2f;--main:#747d89;--minor:#434950;--edge:#24282e;--accent:#7ea2ff}
+body{color-scheme:light;--glass:#ffffffe8;--solid:#fff;--ink:#0c0d0f;--soft:#5b6068;--line:#0c0d0f17;--fill:#0c0d0f0d;--sea:#b3d9f0;--land:#fffdf6;--other:#d8e6c3;--coast:#6fa3c2;--motorway:#e8b23a;--main:#a9b1bb;--minor:#d9dcdf;--edge:#fff;--accent:#1f5eff;--page:#e1eff8;--shade:0 1px 2px #0000001a,0 12px 40px #00000024}
+body.dark{color-scheme:dark;--page:#0b0c0e;--glass:#17181be8;--solid:#17181b;--ink:#f5f6f7;--soft:#a3a8b0;--line:#ffffff1c;--fill:#ffffff14;--sea:#0c1c2a;--land:#24282e;--other:#1a2820;--coast:#45657d;--motorway:#b98e2f;--main:#747d89;--minor:#434950;--edge:#24282e;--accent:#7ea2ff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;overflow:hidden;background:var(--sea);color:var(--ink);font:15px/1.4 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;overflow:hidden;background:var(--page);color:var(--ink);font:15px/1.4 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 button,input{font:inherit;color:inherit}
 #map{position:fixed;inset:0;background:var(--sea);font:inherit}
 aside,#key{position:fixed;z-index:1000;background:var(--glass);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);border:1px solid var(--line);box-shadow:var(--shade)}
@@ -114,6 +114,7 @@ ol p{margin:12px;color:var(--soft)}
 .pick strong+span{font-size:15px}
 .pick .go{width:44px;height:44px}
 #to-home{top:-4px}
+body:not(.at-home){background:var(--solid)}
 aside{inset:auto 0 0 0;width:auto;height:var(--sheet,56%);border-radius:24px 24px 0 0;display:block;overflow:auto;overscroll-behavior:contain;transition:height .25s}
 aside.small{height:112px;overflow:hidden}
 aside.drag{transition:none}

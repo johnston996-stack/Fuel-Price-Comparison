@@ -89,6 +89,15 @@ ol p{margin:12px;color:var(--soft)}
 #home>div{width:min(1040px,100%);box-sizing:border-box;margin:auto;padding:24px}
 #home h2{margin:0;font-size:clamp(32px,4.6vw,56px);line-height:1.05;font-weight:600;letter-spacing:-.045em;text-wrap:balance}
 #home header p{margin:12px 0 0;font-size:18px;color:var(--soft)}
+#country{display:inline-grid;margin-bottom:24px;min-width:280px;background:var(--solid)}
+#country a{display:grid;place-items:center;height:44px;padding:0 18px;border-radius:12px;color:var(--soft);font-weight:600;text-decoration:none}
+#country a[aria-current]{background:var(--ink);color:var(--solid)}
+.pick button:disabled{cursor:default;opacity:.55;transform:none;box-shadow:none}
+.pick button:disabled .go{display:none}
+nav button:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}
+#stats>[hidden]+div{text-align:left}
+#stats>[hidden]+div p{text-align:left}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:clamp(20px,4vh,40px) 0 20px}
 .pick button{display:grid;grid-template-columns:1fr auto;align-items:end;gap:20px 16px;padding:28px;border:0;border-radius:28px;text-align:start;cursor:pointer;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
 .pick button:hover{transform:translateY(-4px);box-shadow:var(--shade)}
@@ -138,7 +147,8 @@ body:has(aside.small) .leaflet-bottom.leaflet-right{bottom:112px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body class="at-home">
 <section id="home" aria-label="Home"><div>
-<header><h2>Find the cheapest fuel or charging in Denmark</h2><p>What does your car run on?</p></header>
+<nav id="country" aria-label="Country"><a id="to-dk" href="./">Denmark</a><a id="to-uk" href="?uk">United Kingdom</a></nav>
+<header><h2 id="home-title">Find the cheapest fuel or charging in Denmark</h2><p>What does your car run on?</p></header>
 <div class="pick">
 <button id="home-fuel" type="button"><svg class="art" viewBox="0 0 200 240" aria-hidden="true"><rect x="20" y="16" width="112" height="208" rx="18" fill="currentColor"/><path d="M96 16h18a18 18 0 0 1 18 18v172a18 18 0 0 1-18 18H96z" fill="#1f5eff" opacity=".28"/><rect x="38" y="36" width="76" height="54" rx="8" fill="#1f5eff"/><path d="M50 72h34M50 56h52" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M132 128h12a14 14 0 0 1 14 14v34a14 14 0 0 0 28 0V88l-26-28" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M160 60v22a10 10 0 0 0 10 10h16" fill="none" stroke="#1f5eff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="220" width="140" height="12" rx="6" fill="currentColor"/></svg><span><strong>Petrol or diesel</strong><span id="n-fuel">Compare fuel stations</span></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
 <button id="home-ev" type="button"><svg class="art" viewBox="0 0 200 240" aria-hidden="true"><rect x="34" y="16" width="96" height="208" rx="30" fill="#fff"/><path d="M98 16h2a30 30 0 0 1 30 30v148a30 30 0 0 1-30 30h-2z" fill="#0b2f99" opacity=".18"/><path d="M88 48L58 104h22l-6 42 34-60H84z" fill="#1f5eff"/><path d="M62 178h40" stroke="#0c0d0f" stroke-width="7" stroke-linecap="round"/><path d="M130 150h8a14 14 0 0 1 14 14v12a13 13 0 0 0 26 0v-60" fill="none" stroke="#0c0d0f" stroke-width="9" stroke-linecap="round"/><path d="M162 84h32v16a16 16 0 0 1-32 0z" fill="#0c0d0f"/><path d="M170 84V68M186 84V68" stroke="#0c0d0f" stroke-width="8" stroke-linecap="round"/><rect x="12" y="220" width="140" height="12" rx="6" fill="#0c0d0f"/></svg><span><strong>Electric</strong><span id="n-ev">Compare charging locations</span></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>

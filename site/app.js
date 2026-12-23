@@ -1,12 +1,15 @@
 {
 const $ = (i) => document.getElementById(i);
 const COLORS = ['#1f5eff', '#0b7a75', '#8a6100', '#c2410c', '#c0143c'];
-const kr = (n) => n.toFixed(2).replace('.', ',');
+// The address says which country: plain is Denmark, ?uk is the United Kingdom.
+const UK = new URLSearchParams(location.search).has('uk');
+const kr = (n) => (UK ? n.toFixed(1) : n.toFixed(2).replace('.', ','));
+const withUnit = (n) => (UK ? `${kr(n)}p` : `${kr(n)} kr`);
 const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
 // So "arhus", "århus" and "aarhus" all match, and so do the English names.
 const norm = (s) => s.toLowerCase().replace(/å|aa/g, 'a').replace(/ø|oe/g, 'o').replace(/æ/g, 'ae').replace(/copenhagen/g, 'kobenhavn').replace(/elsinore/g, 'helsingor')
   .replace(/\b(denmark|danmark)\b/g, ' ').replace(/[\s,]+/g, ' ').trim();
-const TOWNS = [['København', 55.676, 12.568, 0], ['Aarhus', 56.157, 10.21, 0], ['Odense', 55.396, 10.388, 0], ['Aalborg', 57.048, 9.919, 0], ['Esbjerg', 55.467, 8.452, 0], ['Rønne', 55.101, 14.706, 0],
+const TOWNS = UK ? [] : [['København', 55.676, 12.568, 0], ['Aarhus', 56.157, 10.21, 0], ['Odense', 55.396, 10.388, 0], ['Aalborg', 57.048, 9.919, 0], ['Esbjerg', 55.467, 8.452, 0], ['Rønne', 55.101, 14.706, 0],
   ['Randers', 56.46, 10.036, 8], ['Kolding', 55.49, 9.472, 8], ['Horsens', 55.861, 9.85, 8], ['Vejle', 55.709, 9.536, 9], ['Roskilde', 55.641, 12.08, 8], ['Herning', 56.139, 8.974, 8], ['Silkeborg', 56.17, 9.545, 8], ['Næstved', 55.23, 11.761, 8], ['Viborg', 56.453, 9.402, 8], ['Sønderborg', 54.914, 9.792, 8], ['Hjørring', 57.464, 9.982, 8], ['Helsingør', 56.036, 12.614, 8], ['Svendborg', 55.06, 10.607, 8], ['Nykøbing F', 54.769, 11.874, 8], ['Skagen', 57.721, 10.584, 8], ['Thisted', 56.955, 8.694, 8], ['Slagelse', 55.403, 11.355, 9], ['Køge', 55.458, 12.182, 9], ['Haderslev', 55.254, 9.49, 9]];
 
 // The two pages. A station is { b: company, n: name, s: street, z: postcode, c: town, at, p: [[label, kind, price]] };
@@ -17,6 +20,10 @@ const PAGES = {
 };
 const BADGE = { 'Circle K': 'K', INGO: 'INGO', Clever: 'CL', Norlys: 'NO', Spirii: 'SP', 'Shell Recharge': 'SH', 'Unknown operator': '?' };
 const badge = (b) => BADGE[b] ?? (b.length < 6 ? b : (b.match(/[A-ZÆØÅ]/g) ?? [b[0]]).slice(0, 2).join(''));
+if (UK) {
+  Object.assign(PAGES.fuel, { kinds: ['Petrol E10', 'Super E5', 'Diesel B7', 'Premium diesel', 'HVO'], steps: [2, 4, 7, 11], unit: 'p/l' });
+  Object.assign(PAGES.ev, { steps: [10, 20, 30, 40], unit: 'p/kWh' });
+}
 let page = PAGES.fuel;
 
 // The panel floats over the map, so "on the map" means the part it leaves uncovered.
@@ -31,7 +38,7 @@ const pads = () => {
   const r = $('panel').getBoundingClientRect();
   return phone.matches ? { paddingTopLeft: [16, 60], paddingBottomRight: [16, innerHeight - sheetTop() + 16] } : { paddingTopLeft: [r.right + 16, 24], paddingBottomRight: [24, 24] };
 };
-map = L.map('map', { preferCanvas: true, minZoom: 6, maxZoom: 16, zoomControl: false }).fitBounds([[54.6, 8.1], [57.75, 12.9]], pads());
+map = L.map('map', { preferCanvas: true, minZoom: UK ? 4 : 6, maxZoom: 16, zoomControl: false }).fitBounds(UK ? [[50, -7.6], [58.7, 1.7]] : [[54.6, 8.1], [57.75, 12.9]], pads());
 L.control.zoom({ position: 'topright' }).addTo(map);
 const clear = () => {
   const r = $('panel').getBoundingClientRect(), { x, y } = map.getSize();
@@ -43,7 +50,7 @@ function go(at, z) {
   const shift = L.point(size.x / 2 - (a[0] + b[0]) / 2, size.y / 2 - (a[1] + b[1]) / 2);
   map.setView(map.unproject(map.project(at, z).add(shift), z), z, { animate: false });
 }
-map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap contributors, Overture Maps, Natural Earth. Prices: OK, Circle K, Q8, Shell, OIL!, Spirii');
+map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap contributors, Overture Maps, Natural Earth' + (UK ? '' : '. Prices: OK, Circle K, Q8, Shell, OIL!, Spirii'));
 map.createPane('land').style.zIndex = 250;
 for (const [n, z] of [['casing', 300], ['roads', 310]]) { const p = map.createPane(n); p.style.zIndex = z; p.style.pointerEvents = 'none'; }
 const pins = L.layerGroup().addTo(map);
@@ -67,12 +74,12 @@ function show(s) {
   const fold = foldForPopup(); folded = false;
   const box = el('div', null, 'pop'), t = el('table');
   box.append(el('h3', s.n), el('p', [page === PAGES.ev && s.n !== s.b && s.b, place(s)].filter(Boolean).join(' · ')));
-  for (const p of s.p) t.insertRow().append(el('td', p[0]), el('td', p[2] == null ? 'No price' : `${kr(p[2])} kr`));
+  for (const p of s.p) t.insertRow().append(el('td', p[0]), el('td', p[2] == null ? 'No price' : withUnit(p[2])));
   box.append(t);
   const priced = s.p.some((p) => p[2] != null);
   for (const f of s.f ?? []) box.append(el('p', f));
   if (s.v) box.append(el('p', 'The price changes through the day.'));
-  if (page === PAGES.ev && s.p.some((p) => p[2] != null && p[2] < 2.5)) box.append(el('p', 'Unusually low price. This may be a company or residents\' charger, so check that you can use it.'));
+  if (page === PAGES.ev && s.p.some((p) => p[2] != null && p[2] < (UK ? 15 : 2.5))) box.append(el('p', 'Unusually low price. This may be a company or residents\' charger, so check that you can use it.'));
   if (s.o && s.b === 'OK' && priced) box.append(el('p', "OK's guide price. Some sites differ."));
   if (s.o && !priced) box.append(el('p', `Check the price in ${s.b === 'Unknown operator' ? "the operator's" : `the ${s.b}`} app or at the charger.`));
   if (s.r) box.append(el('p', 'Approximate location: only the road is known.'));
@@ -88,7 +95,7 @@ function matches() {
   const q = query();
   const pool = page.all.filter((s) => !page.off.has(s.g) && fits(s) && (price(s) != null || page.priced === false));
   if (!q) return pool;
-  const town = pool.filter((s) => s.town.startsWith(q)); // a town beats streets named after it
+  const town = pool.filter((s) => s.towns.some((t) => t.startsWith(q))); // a town beats streets named after it
   if (town.length) return town;
   const words = q.split(' ');
   return pool.filter((s) => words.every((w) => s.key.includes(w)));
@@ -128,8 +135,9 @@ function names(z, prices) {
 
 function draw() {
   const base = page.all.map(price).filter((p) => p != null).sort((a, b) => a - b);
-  if (!base.length) return;
-  const low = base[Math.floor(base.length * 0.05)], top = low + page.steps[3];
+  $('key').hidden = $('stats').firstElementChild.hidden = !base.length;
+  if (!page.all.length) return;
+  const low = base[Math.floor(base.length * 0.05)] ?? 0, top = low + page.steps[3];
   const color = (p) => COLORS[page.steps.filter((d) => p > low + d + 0.001).length];
   $('low').textContent = kr(low); $('high').textContent = `over ${kr(top)} ${page.unit}`;
   const z = map.getZoom(), rows = matches().map((s) => ({ s, p: price(s) })), { box } = clear();
@@ -152,7 +160,8 @@ function draw() {
   const n = known.length, least = n ? Math.min(...known.map((r) => r.p)) : 0, num = (x) => el('b', x.toLocaleString('en-GB'));
   $('low1').textContent = n ? kr(least) : '–';
   const lines = [];
-  if (page === PAGES.ev) lines.push(num(n), ' with a price', el('br'), num(seen.length - n), ' without');
+  if (!base.length) lines.push(num(seen.length), ' places here', el('br'), 'No prices yet');
+  else if (page === PAGES.ev) lines.push(num(n), ' with a price', el('br'), num(seen.length - n), ' without');
   else if (n) lines.push(num(n), n === 1 ? ' station' : ' stations');
   if (n) lines.push(el('br'), 'Average ', el('b', kr(known.reduce((t, r) => t + r.p, 0) / n)));
   if (n && page === PAGES.fuel) lines.push(el('br'), 'Highest ', el('b', kr(Math.max(...known.map((r) => r.p)))));
@@ -165,7 +174,7 @@ function draw() {
     b.onclick = () => { $('find').blur(); folded = foldForPopup(); go(s.at, Math.max(map.getZoom(), 13)); show(s); };
     li.append(b); return li;
   }));
-  if (!seen.length) $('list').append(el('p', query() ? `Nothing found for "${$('find').value.trim()}". Check the spelling, or try a postcode.` : 'No stations here. Zoom out, or change the filters.'));
+  if (!seen.length) $('list').append(el('p', query() ? `Nothing found for "${$('find').value.trim()}". Check the spelling${UK ? '' : ', or try a postcode'}.` : 'No stations here. Zoom out, or change the filters.'));
 }
 
 let timer;
@@ -198,14 +207,14 @@ function open(name) {
   for (const box of ['fuels', 'brands']) $(box).replaceChildren(el('legend', box === 'fuels' ? (page.any ? 'Speed' : 'Fuel') : 'Companies'));
   if (page.any) chip('fuels', 'radio', 'kind-any', page.any, page.kind < 0, () => { page.kind = -1; });
   page.kinds.forEach((k, i) => chip('fuels', 'radio', `kind-${i}`, k, page.kind === i, () => { page.kind = i; }));
-  if (page.any) chip('fuels', 'checkbox', 'priced', 'Only with a price', page.priced, (c) => { page.priced = c.checked; });
+  if (page.any && !page.bare) chip('fuels', 'checkbox', 'priced', 'Only with a price', page.priced, (c) => { page.priced = c.checked; });
   const { off, who, groups } = page;
   const sum = () => { $('brandsum').textContent = off.size ? `${groups.length - off.size} of ${groups.length} ${who}` : `All ${who}`; };
   for (const b of groups) chip('brands', 'checkbox', `brand-${b.replace(/\W/g, '')}`, b, !off.has(b), (c) => { c.checked ? off.delete(b) : off.add(b); sum(); });
   sum(); map.closePopup(); draw();
 }
 // No address, or #home, is the home screen; #fuel and #ev go straight to a page.
-const fromHash = () => { const n = location.hash.slice(1); return n in PAGES ? n : 'home'; };
+const fromHash = () => { const n = location.hash.slice(1); return PAGES[n]?.all.length ? n : 'home'; };
 function visit(name, focus) {
   const home = name === 'home';
   document.body.classList.toggle('at-home', home);
@@ -302,6 +311,14 @@ function paint() {
 }
 map.on('zoomend', paint);
 
+if (UK) {
+  document.title = 'Fuel and EV prices UK';
+  $('find').placeholder = 'Town or street';
+  $('find').setAttribute('aria-label', 'Town or street');
+  $('home-title').textContent = 'Find fuel or charging in the United Kingdom';
+}
+$(UK ? 'to-uk' : 'to-dk').setAttribute('aria-current', 'page');
+
 // Always opens in light mode; the button switches until the page is closed.
 let dark = false;
 const mode = () => {
@@ -318,12 +335,32 @@ mode();
 const opened = Date.now();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - opened > 18e5) location.reload(); });
 
-Promise.all(['data/stations.json', 'map.json', 'data/ev.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw Error(r.status); return r.json(); }))).then(([{ t: taken, late, s: st }, geo, ev]) => {
+// The UK's smaller roads and villages come in squares, half a degree by one, once the map is close enough.
+const squares = new Map();
+let wanted;
+function nearby() {
+  if (!wanted || map.getZoom() < 9) return;
+  const b = map.getBounds();
+  for (let y = Math.floor(b.getSouth() * 2); y <= Math.floor(b.getNorth() * 2); y++) for (let x = Math.floor(b.getWest()); x <= Math.floor(b.getEast()); x++) {
+    const id = `${y}_${x}`;
+    if (!wanted.has(id) || squares.has(id)) continue;
+    squares.set(id, fetch(`uk/roads/${id}.json`).then((r) => { if (!r.ok) throw Error(r.status); return r.json(); }).then(({ r, t }) => {
+      r.forEach((lines, i) => { const l = land.roads[3 + i].line; l.setLatLngs([...l.getLatLngs(), ...lines.map(decode)]); });
+      TOWNS.push(...t);
+      clearTimeout(nearby.timer); nearby.timer = setTimeout(draw, 100);
+    }).catch(() => squares.delete(id))); // tried again at the next move
+  }
+}
+map.on('moveend', nearby);
+
+Promise.all((UK ? ['uk/map.json', 'uk/ev.json', 'uk/towns.json', 'uk/tiles.json'] : ['map.json', 'data/ev.json', 'data/stations.json']).map((f) => fetch(f, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw Error(r.status); return r.json(); }))).then(([geo, ev, third, tiles]) => {
+  const { t: taken, late = [], s: st } = UK ? { s: [] } : third;
+  if (UK) { TOWNS.push(...third); wanted = new Set(tiles); }
   const flip = (ps) => ps.map((p) => p.map((r) => r.map(([x, y]) => [y, x])));
   const opt = { pane: 'land', renderer: L.svg({ pane: 'land', padding: 0.5 }), interactive: false, fillOpacity: 1, weight: 1 };
-  land = { oth: L.polygon(flip(geo.others), opt).addTo(map), den: L.polygon(geo.denmark.map((p) => p.map(decode)), opt).addTo(map) };
+  land = { oth: L.polygon(UK ? geo.others.map((p) => p.map(decode)) : flip(geo.others), opt).addTo(map), den: L.polygon(geo.denmark.map((p) => p.map(decode)), opt).addTo(map) };
   const top = L.canvas({ pane: 'roads', padding: 0.3 }), under = L.canvas({ pane: 'casing', padding: 0.3 });
-  land.roads = geo.roads.map((r, i) => {
+  land.roads = (UK ? [...geo.roads, [], []] : geo.roads).map((r, i) => {
     const lines = r.map(decode), o = { interactive: false, opacity: 1, smoothFactor: 1.2 };
     return { line: L.polyline(lines, { ...o, renderer: top }), casing: i < 3 ? L.polyline(lines, { ...o, renderer: under }) : null };
   });
@@ -331,19 +368,29 @@ Promise.all(['data/stations.json', 'map.json', 'data/ev.json'].map((f) => fetch(
   PAGES.fuel.all = st; PAGES.ev.all = ev.s;
   const time = (t) => new Date(t).toLocaleString('en-GB', { timeZone: 'Europe/Copenhagen', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const old = (t) => (Date.now() - new Date(t) > 4 * 3600e3 ? 'These may be out of date.' : 'Updated about once an hour.');
-  PAGES.fuel.note = `Prices from ${time(taken)}. ${old(taken)}${late.length ? ` Older prices for ${late.join(', ')}.` : ''} Without Go'on, Uno-X and independents.`;
-  PAGES.ev.note = `Pay-as-you-go prices from ${time(ev.t)}. ${old(ev.t)} Many change every 15 minutes.`;
+  if (!UK) PAGES.fuel.note = `Prices from ${time(taken)}. ${old(taken)}${late.length ? ` Older prices for ${late.join(', ')}.` : ''} Without Go'on, Uno-X and independents.`;
+  if (!UK) PAGES.ev.note = `Pay-as-you-go prices from ${time(ev.t)}. ${old(ev.t)} Many change every 15 minutes.`;
   for (const p of Object.values(PAGES)) {
     const count = new Map();
-    for (const s of p.all) { s.key = norm(`${s.n} ${s.b} ${s.s} ${s.z || s.wz || ''} ${s.c}`); s.town = norm(s.c || s.w || ''); count.set(s.b, (count.get(s.b) ?? 0) + 1); }
+    for (const s of p.all) { s.key = norm(`${s.n} ${s.b} ${s.s} ${s.z || s.wz || ''} ${s.c}`); s.towns = [s.c || s.w || '', ...(UK ? [s.w ?? '', ...(s.m ?? [])] : [])].filter(Boolean).map(norm); count.set(s.b, (count.get(s.b) ?? 0) + 1); }
     // Companies with only a few stations share one filter button.
     for (const s of p.all) s.g = count.get(s.b) >= 25 ? s.b : 'Others';
     p.groups = [...new Set(p.all.map((s) => s.g))].sort((a, b) => (a === 'Others') - (b === 'Others') || a.localeCompare(b, 'da'));
   }
-  addTowns(st);
-  $('n-fuel').textContent = `Compare ${st.length.toLocaleString('en-GB')} fuel stations`; $('n-ev').textContent = `Compare ${ev.s.length.toLocaleString('en-GB')} charging locations`;
-  $('home-when').textContent = `Prices from ${time(taken)}. ${old(taken)} About half of the charging locations have no price.`;
-  open('fuel');
+  if (!UK) addTowns(st);
+  $('n-ev').textContent = `Compare ${ev.s.length.toLocaleString('en-GB')} charging locations`;
+  if (UK) {
+    PAGES.ev.bare = true;
+    PAGES.ev.note = 'Public chargers in the UK, from OpenStreetMap. The list is not complete, and prices are not available yet.';
+    $('n-ev').textContent = `Find ${ev.s.length.toLocaleString('en-GB')} charging locations`;
+    $('n-fuel').textContent = 'Coming soon';
+    $('home-when').textContent = 'UK prices are not available yet.';
+    for (const id of ['home-fuel', 'tab-fuel']) $(id).disabled = true;
+  } else {
+    $('n-fuel').textContent = `Compare ${st.length.toLocaleString('en-GB')} fuel stations`;
+    $('home-when').textContent = `Prices from ${time(taken)}. ${old(taken)} About half of the charging locations have no price.`;
+  }
+  open(UK ? 'ev' : 'fuel');
   visit(fromHash());
 }).catch(() => { $('when').textContent = $('home-when').textContent = 'The prices could not be loaded. Reload the page to try again.'; });
 }
